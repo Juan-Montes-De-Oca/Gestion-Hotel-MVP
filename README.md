@@ -1,24 +1,34 @@
-# Sistema de Gestión y Registro de Habitaciones de Hotel
+# Sistema de Gestión y Registro de Habitaciones de Hotel (MVP)
 
 ## 1. Idea del proyecto y requerimientos base
 
-Este proyecto es un sistema para gestionar y registrar las habitaciones de un hotel. Lo desarrollé en C# y .NET, y guarda la información en SQL Server, en una base de datos llamada `HotelDB`. Con el sistema se pueden administrar habitaciones estándar y suites. También se calcula el subtotal de la estadía y los cargos extra según el tipo de habitación. Además, es posible actualizar estados o tarifas, buscar habitaciones por número o palabra clave y eliminar registros.
+Este proyecto es un sistema distribuido para gestionar y registrar las habitaciones de un hotel, desarrollado en **C# / .NET** con persistencia en **SQL Server** (`HotelDB`). Permite administrar habitaciones estándar y suites, calcular el subtotal de la estadía y los cargos extra según el tipo de habitación, actualizar estados o tarifas, buscar habitaciones por número o palabra clave y eliminar registros, ofreciendo tanto una interfaz gráfica de escritorio (**WinForms**) como una interfaz de consola.
 
 ### Requerimientos funcionales
 
-- **Registrar habitación:** permite agregar habitaciones estándar (`StandardRoom`) o suites (`SuiteRoom`). Cada una tiene un número único, tipo, precio por noche, días, estado, detalles y atributos propios.
-- **Listar habitaciones:** muestra el catálogo completo, con el total de la estadía y las características de cada habitación.
-- **Buscar habitación:** permite encontrar una habitación por su número exacto o por una palabra clave, como el tipo, el estado o algún detalle.
-- **Modificar habitación:** permite cambiar el precio por noche, los días y el estado. También se puede actualizar solamente el estado.
-- **Eliminar habitación:** elimina un registro existente usando el número de la habitación.
+- **Registrar habitación:** permite dar de alta habitaciones estándar (`StandardRoom`) o suites (`SuiteRoom`) con número único, tipo, precio por noche, días, estado, detalles y atributos específicos (piso y cantidad de camas para estándar; jacuzzi y balcón para suite).
+- **Listar habitaciones:** muestra el catálogo completo desde SQL Server con el subtotal, cargos extra, total de estadía y características de cada habitación.
+- **Buscar habitación:** permite localizar habitaciones por su número exacto o por palabra clave (tipo, estado o detalle).
+- **Modificar habitación:** permite actualizar precio por noche, días y estado, o cambiar únicamente el estado.
+- **Eliminar habitación:** elimina un registro existente mediante el número de habitación.
 
 ### Requerimientos técnicos y de arquitectura
 
-- **Base de datos:** la conexión con SQL Server (`HotelDB`, tabla `Rooms`) se hace con `Microsoft.Data.SqlClient`, usando consultas parametrizadas.
-- **Separación de capas:** organicé el proyecto en `Hotel.Domain` para las entidades y la POO, `Hotel.Data` para el acceso a datos y `Hotel.Application` para la lógica de negocio y la caché. También incluye los nodos `Hotel.Api` y `Hotel.Client`.
-- **Arquitectura distribuida:** `Hotel.Client`, que funciona en consola, se comunica con `Hotel.Api` (ASP.NET Core) mediante HTTP/JSON. La API, a su vez, se conecta con SQL Server.
-- **POO:** utilicé una clase abstracta (`Room`) y herencia con `StandardRoom` y `SuiteRoom`. También incluí constructores parametrizados y encadenados, además de sobrecarga de métodos en `Matches`, `Search` y `UpdateRoom`.
-- **Optimización:** `RoomService` usa una caché en memoria con TTL de 30 segundos, que se invalida automáticamente cuando hay cambios. Además, las consultas especifican las columnas necesarias y los recursos se liberan con `using`.
+- **Base de datos:** conexión a SQL Server (`HotelDB`, tabla `Rooms`) mediante `Microsoft.Data.SqlClient` utilizando consultas SQL parametrizadas.
+- **Separación de capas:**
+  - `Hotel.Domain`: entidades, reglas de negocio base y contratos de POO.
+  - `Hotel.Data`: acceso a datos y repositorio sobre SQL Server.
+  - `Hotel.Application`: lógica de negocio, validaciones, sobrecargas y gestión de caché.
+- **Arquitectura distribuida:**
+  - `Hotel.Api`: servicio REST en ASP.NET Core (`http://localhost:5055`) que expone los endpoints HTTP/JSON y se comunica con SQL Server.
+  - `Hotel.WinForms`: cliente gráfico de escritorio en Windows Forms que consume `Hotel.Api` vía `HttpClient`.
+  - `Hotel.Client`: cliente alternativo en consola que consume la misma API REST.
+- **Programación Orientada a Objetos (POO):**
+  - Clase abstracta (`Room`) con métodos abstractos (`CalculateExtraCharge()`, `GetFeatures()`).
+  - Herencia y polimorfismo (`StandardRoom`, `SuiteRoom`).
+  - Constructores por defecto y parametrizados encadenados (`: base(...)`).
+  - Sobrecarga de métodos (`Matches`, `Search`, `UpdateRoom`).
+- **Optimización:** caché en memoria con TTL de 30 segundos e invalidación automática al registrar, modificar o eliminar datos en `RoomService`; consultas SQL con columnas explícitas y liberación de recursos mediante `using`.
 
 ## 2. Diseño preliminar (diagrama de clases)
 
