@@ -60,21 +60,38 @@ public partial class MainForm : Form
     }
 
     private async Task LoadRoomsAsync()
+{
+    try
     {
-        try
+        var rooms = await HttpClient.GetFromJsonAsync<List<RoomDto>>("/api/rooms");
+        dgvRooms.DataSource = rooms ?? new List<RoomDto>();
+
+        if (dgvRooms.Columns.Count > 0)
         {
-            var rooms = await HttpClient.GetFromJsonAsync<List<RoomDto>>("/api/rooms");
-            dgvRooms.DataSource = rooms ?? new List<RoomDto>();
-        }
-        catch (HttpRequestException)
-        {
-            MessageBox.Show(
-                "No se pudo conectar con Hotel.Api en http://localhost:5055. Inicie primero el servidor API.",
-                "Error de conexión",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            dgvRooms.Columns["Id"]!.Visible = false;
+            dgvRooms.Columns["DisplayLine"]!.Visible = false;
+            dgvRooms.Columns["Number"]!.HeaderText = "N.º";
+            dgvRooms.Columns["Category"]!.HeaderText = "Categoría";
+            dgvRooms.Columns["Type"]!.HeaderText = "Tipo";
+            dgvRooms.Columns["PricePerNight"]!.HeaderText = "Precio/Noche";
+            dgvRooms.Columns["PricePerNight"]!.DefaultCellStyle.Format = "N2";
+            dgvRooms.Columns["Days"]!.HeaderText = "Días";
+            dgvRooms.Columns["Total"]!.HeaderText = "Total";
+            dgvRooms.Columns["Total"]!.DefaultCellStyle.Format = "N2";
+            dgvRooms.Columns["Status"]!.HeaderText = "Estado";
+            dgvRooms.Columns["Details"]!.HeaderText = "Detalles";
+            dgvRooms.Columns["Features"]!.HeaderText = "Características";
         }
     }
+    catch (HttpRequestException)
+    {
+        MessageBox.Show(
+            "No se pudo conectar con Hotel.Api en http://localhost:5055. Inicie primero el servidor API.",
+            "Error de conexión",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Error);
+    }
+}
 
     private async void btnRegister_Click(object? sender, EventArgs e)
     {
@@ -220,16 +237,29 @@ public partial class MainForm : Form
 
     private async void btnRefresh_Click(object? sender, EventArgs e) => await LoadRoomsAsync();
 
-    private record RoomDto(
-        int Id,
-        int Number,
-        string Category,
-        string Type,
-        decimal PricePerNight,
-        int Days,
-        decimal Total,
-        string Status,
-        string Details,
-        string DisplayLine
-    );
+private record RoomDto(
+    int Id,
+    int Number,
+    string Category,
+    string Type,
+    decimal PricePerNight,
+    int Days,
+    decimal Total,
+    string Status,
+    string Details,
+    string DisplayLine
+)
+{
+    public string Features
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(DisplayLine)) return string.Empty;
+            int idx = DisplayLine.LastIndexOf('|');
+            return idx >= 0 && idx + 1 < DisplayLine.Length
+                ? DisplayLine[(idx + 1)..].Trim()
+                : DisplayLine;
+        }
+    }
+}
 }
