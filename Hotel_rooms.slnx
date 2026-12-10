@@ -4,4 +4,5 @@
   <Project Path="Hotel.Client/Hotel.Client.csproj" />
   <Project Path="Hotel.Data/Hotel.Data.csproj" />
   <Project Path="Hotel.Domain/Hotel.Domain.csproj" />
+  <Project Path="Hotel.WinForms/Hotel.WinForms.csproj" />
 </Solution>
