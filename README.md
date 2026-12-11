@@ -1,4 +1,4 @@
-# Sistema de Gestión y Registro de Habitaciones de Hotel (MVP)
+# StayCore — Sistema de Gestión y Registro de Habitaciones de Hotel (MVP)
 
 ## 1. Idea del proyecto y requerimientos base
 
