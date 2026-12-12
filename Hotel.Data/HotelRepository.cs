@@ -14,11 +14,15 @@ public class RoomRepository
         _connectionString = connectionString;
     }
 
+    // Consultas
     public List<Room> GetAll()
     {
         var rooms = new List<Room>();
-        const string query = @"SELECT Id, Number, Category, Type, PricePerNight, Days, Status, Details, FloorLevel, BedCount, HasJacuzzi, HasBalcony
-                               FROM Rooms ORDER BY Number";
+        const string query = @"SELECT Id, Number, Category, Type, PricePerNight, Days, Status, Details,
+                                      FloorLevel, BedCount, HasJacuzzi, HasBalcony,
+                                      OccupantFirstName, OccupantLastName, OccupantId, OccupantAge
+                               FROM Rooms
+                               ORDER BY Number";
 
         using var connection = new SqlConnection(_connectionString);
         using var command = new SqlCommand(query, connection);
@@ -35,8 +39,11 @@ public class RoomRepository
 
     public Room? GetByNumber(int number)
     {
-        const string query = @"SELECT Id, Number, Category, Type, PricePerNight, Days, Status, Details, FloorLevel, BedCount, HasJacuzzi, HasBalcony
-                               FROM Rooms WHERE Number = @Number";
+        const string query = @"SELECT Id, Number, Category, Type, PricePerNight, Days, Status, Details,
+                                      FloorLevel, BedCount, HasJacuzzi, HasBalcony,
+                                      OccupantFirstName, OccupantLastName, OccupantId, OccupantAge
+                               FROM Rooms
+                               WHERE Number = @Number";
 
         using var connection = new SqlConnection(_connectionString);
         using var command = new SqlCommand(query, connection);
@@ -44,14 +51,25 @@ public class RoomRepository
         connection.Open();
 
         using var reader = command.ExecuteReader();
-        return reader.Read() ? MapRoom(reader) : null;
+        if (reader.Read())
+        {
+            return MapRoom(reader);
+        }
+
+        return null;
     }
 
+    // Registro
     public bool Insert(Room room)
     {
         const string query = @"INSERT INTO Rooms
-            (Number, Category, Type, PricePerNight, Days, Status, Details, FloorLevel, BedCount, HasJacuzzi, HasBalcony)
-            VALUES (@Number, @Category, @Type, @PricePerNight, @Days, @Status, @Details, @FloorLevel, @BedCount, @HasJacuzzi, @HasBalcony)";
+            (Number, Category, Type, PricePerNight, Days, Status, Details,
+             FloorLevel, BedCount, HasJacuzzi, HasBalcony,
+             OccupantFirstName, OccupantLastName, OccupantId, OccupantAge)
+            VALUES
+            (@Number, @Category, @Type, @PricePerNight, @Days, @Status, @Details,
+             @FloorLevel, @BedCount, @HasJacuzzi, @HasBalcony,
+             @OccupantFirstName, @OccupantLastName, @OccupantId, @OccupantAge)";
 
         using var connection = new SqlConnection(_connectionString);
         using var command = new SqlCommand(query, connection);
@@ -80,27 +98,48 @@ public class RoomRepository
             command.Parameters.AddWithValue("@HasBalcony", DBNull.Value);
         }
 
+        AddOccupantParameters(command, room.OccupantFirstName, room.OccupantLastName, room.OccupantId, room.OccupantAge);
+
         connection.Open();
         return command.ExecuteNonQuery() > 0;
     }
 
-    public bool Update(int number, decimal newPricePerNight, int newDays, string newStatus)
+    // Actualización
+    public bool Update(
+        int number,
+        decimal newPricePerNight,
+        int newDays,
+        string newStatus,
+        string? occupantFirstName,
+        string? occupantLastName,
+        string? occupantId,
+        int? occupantAge)
     {
         const string query = @"UPDATE Rooms
-                               SET PricePerNight = @PricePerNight, Days = @Days, Status = @Status
+                               SET PricePerNight = @PricePerNight,
+                                   Days = @Days,
+                                   Status = @Status,
+                                   OccupantFirstName = @OccupantFirstName,
+                                   OccupantLastName = @OccupantLastName,
+                                   OccupantId = @OccupantId,
+                                   OccupantAge = @OccupantAge
                                WHERE Number = @Number";
 
         using var connection = new SqlConnection(_connectionString);
         using var command = new SqlCommand(query, connection);
+
         command.Parameters.AddWithValue("@PricePerNight", newPricePerNight);
         command.Parameters.AddWithValue("@Days", newDays > 0 ? newDays : 1);
         command.Parameters.AddWithValue("@Status", newStatus);
         command.Parameters.AddWithValue("@Number", number);
 
+        AddOccupantParameters(command, occupantFirstName, occupantLastName, occupantId, occupantAge);
+
         connection.Open();
         return command.ExecuteNonQuery() > 0;
     }
 
+    // Eliminación
     public bool Delete(int number)
     {
         const string query = "DELETE FROM Rooms WHERE Number = @Number";
@@ -111,6 +150,24 @@ public class RoomRepository
 
         connection.Open();
         return command.ExecuteNonQuery() > 0;
+    }
+
+    // Métodos auxiliares
+    private static void AddOccupantParameters(
+        SqlCommand command,
+        string? firstName,
+        string? lastName,
+        string? occupantId,
+        int? occupantAge)
+    {
+        command.Parameters.AddWithValue("@OccupantFirstName",
+            string.IsNullOrWhiteSpace(firstName) ? DBNull.Value : firstName.Trim());
+        command.Parameters.AddWithValue("@OccupantLastName",
+            string.IsNullOrWhiteSpace(lastName) ? DBNull.Value : lastName.Trim());
+        command.Parameters.AddWithValue("@OccupantId",
+            string.IsNullOrWhiteSpace(occupantId) ? DBNull.Value : occupantId.Trim());
+        command.Parameters.AddWithValue("@OccupantAge",
+            occupantAge.HasValue && occupantAge.Value > 0 ? occupantAge.Value : DBNull.Value);
     }
 
     private static Room MapRoom(SqlDataReader reader)
@@ -124,15 +181,32 @@ public class RoomRepository
         string status = reader.GetString(6);
         string details = reader.IsDBNull(7) ? "Estándar" : reader.GetString(7);
 
+        string? occupantFirstName = reader.IsDBNull(12) ? null : reader.GetString(12);
+        string? occupantLastName = reader.IsDBNull(13) ? null : reader.GetString(13);
+        string? occupantId = reader.IsDBNull(14) ? null : reader.GetString(14);
+        int? occupantAge = reader.IsDBNull(15) ? null : reader.GetInt32(15);
+
         if (category.Equals("Suite", StringComparison.OrdinalIgnoreCase))
         {
             bool hasJacuzzi = !reader.IsDBNull(10) && reader.GetBoolean(10);
             bool hasBalcony = !reader.IsDBNull(11) && reader.GetBoolean(11);
-            return new SuiteRoom(number, type, pricePerNight, days, status, details, hasJacuzzi, hasBalcony) { Id = id };
+
+            var suite = new SuiteRoom(
+                number, type, pricePerNight, days, status, details,
+                hasJacuzzi, hasBalcony,
+                occupantFirstName, occupantLastName, occupantId, occupantAge);
+            suite.Id = id;
+            return suite;
         }
 
         int floorLevel = reader.IsDBNull(8) ? 1 : reader.GetInt32(8);
         int bedCount = reader.IsDBNull(9) ? 1 : reader.GetInt32(9);
-        return new StandardRoom(number, type, pricePerNight, days, status, details, floorLevel, bedCount) { Id = id };
+
+        var standard = new StandardRoom(
+            number, type, pricePerNight, days, status, details,
+            floorLevel, bedCount,
+            occupantFirstName, occupantLastName, occupantId, occupantAge);
+        standard.Id = id;
+        return standard;
     }
 }
