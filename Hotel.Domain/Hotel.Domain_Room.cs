@@ -4,7 +4,6 @@ namespace Hotel.Domain;
 
 public abstract class Room
 {
-    // Propiedades de la habitación
     public int Id { get; set; }
     public int Number { get; set; }
     public string Type { get; set; }
@@ -13,7 +12,6 @@ public abstract class Room
     public string Status { get; set; }
     public string Details { get; set; }
 
-    // Propiedades del huésped
     public string? OccupantFirstName { get; set; }
     public string? OccupantLastName { get; set; }
     public string? OccupantId { get; set; }
@@ -28,15 +26,6 @@ public abstract class Room
             int validDays = Days > 0 ? Days : 1;
             return PricePerNight * validDays;
         }
-    }
-
-    // Constructores
-    protected Room()
-    {
-        Type = string.Empty;
-        Status = "Disponible";
-        Details = "Estándar";
-        Days = 1;
     }
 
     protected Room(
@@ -65,7 +54,6 @@ public abstract class Room
         Status = RoomStatusHelper.ResolveRoomStatus(OccupantFirstName, OccupantLastName, OccupantId, status);
     }
 
-    // Métodos polimórficos
     public abstract decimal CalculateExtraCharge();
     public abstract string GetFeatures();
 
@@ -74,7 +62,6 @@ public abstract class Room
         return Subtotal + CalculateExtraCharge();
     }
 
-    // Sobrecarga de búsqueda
     public bool Matches(int roomNumber)
     {
         return Number == roomNumber;

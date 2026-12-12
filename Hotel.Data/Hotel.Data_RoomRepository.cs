@@ -7,6 +7,11 @@ namespace Hotel.Data;
 
 public class RoomRepository
 {
+    private const string BaseSelectQuery = @"SELECT Id, Number, Category, Type, PricePerNight, Days, Status, Details,
+                                                    FloorLevel, BedCount, HasJacuzzi, HasBalcony,
+                                                    OccupantFirstName, OccupantLastName, OccupantId, OccupantAge
+                                             FROM Rooms";
+
     private readonly string _connectionString;
 
     public RoomRepository(string connectionString)
@@ -14,15 +19,10 @@ public class RoomRepository
         _connectionString = connectionString;
     }
 
-    // Consultas
     public List<Room> GetAll()
     {
         var rooms = new List<Room>();
-        const string query = @"SELECT Id, Number, Category, Type, PricePerNight, Days, Status, Details,
-                                      FloorLevel, BedCount, HasJacuzzi, HasBalcony,
-                                      OccupantFirstName, OccupantLastName, OccupantId, OccupantAge
-                               FROM Rooms
-                               ORDER BY Number";
+        string query = $"{BaseSelectQuery} ORDER BY Number";
 
         using var connection = new SqlConnection(_connectionString);
         using var command = new SqlCommand(query, connection);
@@ -39,11 +39,7 @@ public class RoomRepository
 
     public Room? GetByNumber(int number)
     {
-        const string query = @"SELECT Id, Number, Category, Type, PricePerNight, Days, Status, Details,
-                                      FloorLevel, BedCount, HasJacuzzi, HasBalcony,
-                                      OccupantFirstName, OccupantLastName, OccupantId, OccupantAge
-                               FROM Rooms
-                               WHERE Number = @Number";
+        string query = $"{BaseSelectQuery} WHERE Number = @Number";
 
         using var connection = new SqlConnection(_connectionString);
         using var command = new SqlCommand(query, connection);
@@ -51,15 +47,9 @@ public class RoomRepository
         connection.Open();
 
         using var reader = command.ExecuteReader();
-        if (reader.Read())
-        {
-            return MapRoom(reader);
-        }
-
-        return null;
+        return reader.Read() ? MapRoom(reader) : null;
     }
 
-    // Registro
     public bool Insert(Room room)
     {
         const string query = @"INSERT INTO Rooms
@@ -89,11 +79,17 @@ public class RoomRepository
             command.Parameters.AddWithValue("@HasJacuzzi", suite.HasJacuzzi);
             command.Parameters.AddWithValue("@HasBalcony", suite.HasBalcony);
         }
+        else if (room is StandardRoom standard)
+        {
+            command.Parameters.AddWithValue("@FloorLevel", standard.FloorLevel);
+            command.Parameters.AddWithValue("@BedCount", standard.BedCount);
+            command.Parameters.AddWithValue("@HasJacuzzi", DBNull.Value);
+            command.Parameters.AddWithValue("@HasBalcony", DBNull.Value);
+        }
         else
         {
-            var standard = room as StandardRoom;
-            command.Parameters.AddWithValue("@FloorLevel", standard?.FloorLevel ?? 1);
-            command.Parameters.AddWithValue("@BedCount", standard?.BedCount ?? 1);
+            command.Parameters.AddWithValue("@FloorLevel", 1);
+            command.Parameters.AddWithValue("@BedCount", 1);
             command.Parameters.AddWithValue("@HasJacuzzi", DBNull.Value);
             command.Parameters.AddWithValue("@HasBalcony", DBNull.Value);
         }
@@ -104,7 +100,6 @@ public class RoomRepository
         return command.ExecuteNonQuery() > 0;
     }
 
-    // Actualización
     public bool Update(
         int number,
         decimal newPricePerNight,
@@ -139,7 +134,6 @@ public class RoomRepository
         return command.ExecuteNonQuery() > 0;
     }
 
-    // Eliminación
     public bool Delete(int number)
     {
         const string query = "DELETE FROM Rooms WHERE Number = @Number";
@@ -152,7 +146,6 @@ public class RoomRepository
         return command.ExecuteNonQuery() > 0;
     }
 
-    // Métodos auxiliares
     private static void AddOccupantParameters(
         SqlCommand command,
         string? firstName,

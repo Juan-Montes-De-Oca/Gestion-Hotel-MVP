@@ -12,6 +12,8 @@ namespace Hotel.WinForms;
 
 public partial class MainForm : Form
 {
+    private const int MaxOccupantAge = 125;
+
     private static readonly HttpClient HttpClient = new HttpClient
     {
         BaseAddress = new Uri("http://localhost:5055")
@@ -31,18 +33,17 @@ public partial class MainForm : Form
 
         dgvRooms.DataSource = _roomsBindingSource;
 
-        Load += async (_, _) => await LoadRoomsAsync();
+        Load += async (s, e) => await LoadRoomsAsync();
         dgvRooms.CellClick += dgvRooms_CellClick;
         dgvRooms.ColumnHeaderMouseClick += dgvRooms_ColumnHeaderMouseClick;
-        txtSearch.TextChanged += (_, _) => ApplyFilterAndSort();
+        txtSearch.TextChanged += (s, e) => ApplyFilterAndSort();
         cmbSortBy.SelectedIndexChanged += cmbSortBy_SelectedIndexChanged;
 
-        txtOccupantFirstName.TextChanged += (_, _) => SyncStatusWithOccupant();
-        txtOccupantLastName.TextChanged += (_, _) => SyncStatusWithOccupant();
-        txtOccupantId.TextChanged += (_, _) => SyncStatusWithOccupant();
+        txtOccupantFirstName.TextChanged += (s, e) => SyncStatusWithOccupant();
+        txtOccupantLastName.TextChanged += (s, e) => SyncStatusWithOccupant();
+        txtOccupantId.TextChanged += (s, e) => SyncStatusWithOccupant();
     }
 
-    // Reglas de estado y campos dinámicos
     private bool HasOccupantAssigned()
     {
         return !string.IsNullOrWhiteSpace(txtOccupantFirstName.Text)
@@ -149,7 +150,6 @@ public partial class MainForm : Form
         }
     }
 
-    // Estilos visuales llamados por el Designer
     private void PnlFormCard_Paint(object? sender, PaintEventArgs e)
     {
         ControlPaint.DrawBorder(
@@ -184,7 +184,6 @@ public partial class MainForm : Form
         return btn;
     }
 
-    // Carga, filtro y ordenamiento del catálogo
     private async Task LoadRoomsAsync()
     {
         try
@@ -266,7 +265,6 @@ public partial class MainForm : Form
         string[] hiddenColumns =
         {
             "Id",
-            "DisplayLine",
             "FloorLevel",
             "BedCount",
             "HasJacuzzi",
@@ -362,7 +360,6 @@ public partial class MainForm : Form
         ApplyFilterAndSort();
     }
 
-    // Selección de fila en el catálogo
     private void dgvRooms_CellClick(object? sender, DataGridViewCellEventArgs e)
     {
         if (e.RowIndex < 0 || dgvRooms.Rows[e.RowIndex].DataBoundItem is not RoomDto room)
@@ -403,7 +400,6 @@ public partial class MainForm : Form
         }
     }
 
-    // Validación y limpieza de campos del huésped
     private bool TryReadOccupant(out string? firstName, out string? lastName, out string? id, out int? age)
     {
         firstName = string.IsNullOrWhiteSpace(txtOccupantFirstName.Text) ? null : txtOccupantFirstName.Text.Trim();
@@ -413,9 +409,9 @@ public partial class MainForm : Form
 
         if (!string.IsNullOrWhiteSpace(txtOccupantAge.Text))
         {
-            if (!int.TryParse(txtOccupantAge.Text.Trim(), out int parsedAge) || parsedAge <= 0 || parsedAge > 125)
+            if (!int.TryParse(txtOccupantAge.Text.Trim(), out int parsedAge) || parsedAge <= 0 || parsedAge > MaxOccupantAge)
             {
-                MessageBox.Show("Ingrese una edad válida para el huésped (entre 1 y 125).", "Validación");
+                MessageBox.Show($"Ingrese una edad válida para el huésped (entre 1 y {MaxOccupantAge}).", "Validación");
                 return false;
             }
 
@@ -442,7 +438,6 @@ public partial class MainForm : Form
         }
     }
 
-    // Acciones CRUD
     private async void btnRegister_Click(object? sender, EventArgs e)
     {
         if (!int.TryParse(txtRoomNumber.Text, out int number) || number <= 0)
@@ -616,7 +611,6 @@ public partial class MainForm : Form
         await LoadRoomsAsync();
     }
 
-    // DTO para mostrar los datos en el DataGridView
     private class RoomDto
     {
         public int Id { get; set; }
@@ -629,7 +623,6 @@ public partial class MainForm : Form
         public string Status { get; set; } = string.Empty;
         public string Details { get; set; } = string.Empty;
         public string Features { get; set; } = string.Empty;
-        public string DisplayLine { get; set; } = string.Empty;
         public int? FloorLevel { get; set; }
         public int? BedCount { get; set; }
         public bool? HasJacuzzi { get; set; }

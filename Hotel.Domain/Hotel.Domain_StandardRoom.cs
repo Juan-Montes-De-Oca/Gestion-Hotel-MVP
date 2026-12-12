@@ -7,12 +7,6 @@ public class StandardRoom : Room
 
     public override string Category => "Standard";
 
-    public StandardRoom() : base()
-    {
-        FloorLevel = 1;
-        BedCount = 1;
-    }
-
     public StandardRoom(
         int number,
         string type,

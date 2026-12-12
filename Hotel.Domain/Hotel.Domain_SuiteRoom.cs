@@ -7,10 +7,6 @@ public class SuiteRoom : Room
 
     public override string Category => "Suite";
 
-    public SuiteRoom() : base()
-    {
-    }
-
     public SuiteRoom(
         int number,
         string type,
@@ -32,12 +28,7 @@ public class SuiteRoom : Room
 
     public override decimal CalculateExtraCharge()
     {
-        if (HasJacuzzi)
-        {
-            return Subtotal * 0.10m;
-        }
-
-        return 0m;
+        return HasJacuzzi ? Subtotal * 0.10m : 0m;
     }
 
     public override string GetFeatures()

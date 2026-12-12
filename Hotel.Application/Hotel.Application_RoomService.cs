@@ -9,8 +9,9 @@ namespace Hotel.Application;
 public class RoomService
 {
     private readonly RoomRepository _repository;
+    private readonly object _cacheLock = new object();
     private List<Room>? _roomsCache;
-    private DateTime _lastCacheUpdate;
+    private DateTime _lastCacheUpdateUtc;
     private readonly TimeSpan _cacheTtl = TimeSpan.FromSeconds(30);
 
     public RoomService(RoomRepository repository)
@@ -18,17 +19,19 @@ public class RoomService
         _repository = repository;
     }
 
-    // Consultas
     public List<Room> GetAllRooms()
     {
-        if (_roomsCache != null && (DateTime.Now - _lastCacheUpdate) < _cacheTtl)
+        lock (_cacheLock)
         {
-            return _roomsCache;
-        }
+            if (_roomsCache != null && (DateTime.UtcNow - _lastCacheUpdateUtc) < _cacheTtl)
+            {
+                return new List<Room>(_roomsCache);
+            }
 
-        _roomsCache = _repository.GetAll();
-        _lastCacheUpdate = DateTime.Now;
-        return _roomsCache;
+            _roomsCache = _repository.GetAll();
+            _lastCacheUpdateUtc = DateTime.UtcNow;
+            return new List<Room>(_roomsCache);
+        }
     }
 
     public Room? Search(int roomNumber)
@@ -41,7 +44,6 @@ public class RoomService
         return GetAllRooms().Where(r => r.Matches(keyword)).ToList();
     }
 
-    // Registro
     public (bool Success, string Message) RegisterRoom(Room room)
     {
         if (room.Number <= 0)
@@ -59,9 +61,9 @@ public class RoomService
             return (false, "La cantidad de días debe ser mayor a 0.");
         }
 
-        if (room.OccupantAge.HasValue && (room.OccupantAge.Value <= 0 || room.OccupantAge.Value > 125))
+        if (!RoomStatusHelper.IsValidAge(room.OccupantAge))
         {
-            return (false, "La edad del huésped debe estar entre 1 y 125 años.");
+            return (false, $"La edad del huésped debe estar entre 1 y {RoomStatusHelper.MaxOccupantAge} años.");
         }
 
         if (_repository.GetByNumber(room.Number) != null)
@@ -85,7 +87,6 @@ public class RoomService
         return (false, "No se pudo registrar la habitación.");
     }
 
-    // Actualización (permite cambiar solo los campos enviados)
     public (bool Success, string Message) UpdateRoom(
         int number,
         decimal? newPricePerNight,
@@ -112,9 +113,9 @@ public class RoomService
             return (false, "La cantidad de días debe ser mayor a 0.");
         }
 
-        if (occupantAge.HasValue && (occupantAge.Value <= 0 || occupantAge.Value > 125))
+        if (!RoomStatusHelper.IsValidAge(occupantAge))
         {
-            return (false, "La edad del huésped debe estar entre 1 y 125 años.");
+            return (false, $"La edad del huésped debe estar entre 1 y {RoomStatusHelper.MaxOccupantAge} años.");
         }
 
         decimal finalPrice = newPricePerNight ?? current.PricePerNight;
@@ -144,27 +145,6 @@ public class RoomService
         return (false, "No se pudo actualizar la habitación.");
     }
 
-    // Sobrecarga para actualizar solo el estado
-    public (bool Success, string Message) UpdateRoom(int number, string newStatus)
-    {
-        var current = _repository.GetByNumber(number);
-        if (current == null)
-        {
-            return (false, $"No existe la habitación #{number}.");
-        }
-
-        return UpdateRoom(
-            number,
-            current.PricePerNight,
-            current.Days,
-            newStatus,
-            current.OccupantFirstName,
-            current.OccupantLastName,
-            current.OccupantId,
-            current.OccupantAge);
-    }
-
-    // Eliminación
     public (bool Success, string Message) DeleteRoom(int number)
     {
         if (_repository.GetByNumber(number) == null)
@@ -184,6 +164,9 @@ public class RoomService
 
     private void InvalidateCache()
     {
-        _roomsCache = null;
+        lock (_cacheLock)
+        {
+            _roomsCache = null;
+        }
     }
 }

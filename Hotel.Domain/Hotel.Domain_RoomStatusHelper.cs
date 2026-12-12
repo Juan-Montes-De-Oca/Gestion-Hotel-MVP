@@ -4,6 +4,13 @@ namespace Hotel.Domain;
 
 public static class RoomStatusHelper
 {
+    public const int MaxOccupantAge = 125;
+
+    public static bool IsValidAge(int? age)
+    {
+        return !age.HasValue || (age.Value > 0 && age.Value <= MaxOccupantAge);
+    }
+
     public static string ResolveRoomStatus(
         string? occupantFirstName,
         string? occupantLastName,
